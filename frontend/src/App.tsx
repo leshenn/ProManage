@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import ProjectList from './features/projects/components/ProjectList'
 import { projects } from './features/projects/data/projects'
 

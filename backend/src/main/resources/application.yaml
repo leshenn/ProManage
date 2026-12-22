@@ -1,3 +1,6 @@
 spring:
   application:
     name: promanage-backend
+
+promanage:
+  projects-directory: "C:/Project"
