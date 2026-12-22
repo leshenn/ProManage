@@ -1,5 +1,5 @@
-import type { Project } from '../types'
-import { getVsCodeUrl } from '../vscode'
+import type { Project } from '../types/project'
+import { getVsCodeUrl } from '../utils/vscode'
 
 type ProjectCardProps = {
   project: Project

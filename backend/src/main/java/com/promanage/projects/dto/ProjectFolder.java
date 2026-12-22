@@ -1,5 +1,7 @@
 package com.promanage.projects.dto;
 
-public class ProjectFolder {
-
-}
+public record ProjectFolder
+(String id,
+ String name,
+ String folderPath
+){}
