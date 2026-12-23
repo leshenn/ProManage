@@ -9,74 +9,77 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+/**
+* Manages the retrieval of saved projects and allows users
+* to manually link individual project folders.
+*/
 @Service
 public class ProjectFolderService {
 
-    private final Path projectsDirectory;
     private final LinkedFolderRepository repository;
 
     public ProjectFolderService(
-            @Value("${promanage.projects-directory}") String directory,
             LinkedFolderRepository repository
     ) {
-        this.projectsDirectory = Path.of(directory)
-                .toAbsolutePath()
-                .normalize();
-
         this.repository = repository;
     }
 
-    public List<ProjectFolder> getFolders() throws IOException {
-        Map<String, ProjectFolder> folders = new LinkedHashMap<>();
+    /**
+    * Retrieves all linked projects from the database.
+    *
+    * @return a list of project folders sorted alphabetically by name
+    */
+    public List<ProjectFolder> getFolders() {
+        List<LinkedFolder> linkedFolders = repository.findAll();
 
-        try (var entries = Files.list(projectsDirectory)) {
-            for (Path path : entries.filter(Files::isDirectory).toList()) {
-                Path resolvedPath = path.toRealPath();
-                String folderPath = resolvedPath.toString();
+        List<ProjectFolder> projects = new ArrayList<>();
 
-                folders.put(folderPath, new ProjectFolder(
-                        folderPath,
-                        path.getFileName().toString(),
-                        folderPath
-                ));
-            }
+        // Convert database entities into DTOs for the frontend
+        for (LinkedFolder folder : linkedFolders) {
+            ProjectFolder project = new ProjectFolder(
+                    folder.getFolderPath(),
+                    folder.getName(),
+                    folder.getFolderPath()
+            );
+
+            projects.add(project);
         }
 
-        for (LinkedFolder linked : repository.findAll()) {
-            String folderPath = linked.getFolderPath();
+        // Sort projects alphabetically, ignoring differences in letter case.
+        projects.sort(Comparator.comparing(
+                ProjectFolder::name,
+                String.CASE_INSENSITIVE_ORDER
+        ));
 
-            folders.put(folderPath, new ProjectFolder(
-                    folderPath,
-                    linked.getName(),
-                    folderPath
-            ));
-        }
-
-        return folders.values().stream()
-                .sorted(Comparator.comparing(
-                        ProjectFolder::name,
-                        String.CASE_INSENSITIVE_ORDER
-                ))
-                .toList();
+        return projects;
     }
 
+    /**
+    * Manually links an existing project folder without requiring
+    * the user to register its parent directory as a project source.
+    *
+    * If no project name is supplied, the folder name is used.
+    *
+    * @param request contains the folder path and optional project name
+    * @throws ResponseStatusException if the folder is invalid,
+    *         inaccessible, already linked or cannot be saved
+    */
     public void linkFolder(LinkFolderRequest request) {
         final Path folder;
 
         try {
             Path requestedPath = Path.of(request.folderPath().trim());
 
+            // Require an absolute path so the folder location does not depend on the application's working directory.
             if (!requestedPath.isAbsolute()) {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
@@ -84,7 +87,9 @@ public class ProjectFolderService {
                 );
             }
 
+            // Resolve the real path to ensure consistent duplicate checks.
             folder = requestedPath.toRealPath();
+
         } catch (InvalidPathException | IOException exception) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -93,6 +98,7 @@ public class ProjectFolderService {
             );
         }
 
+        // Ensure the supplied path points to a readable directory.
         if (!Files.isDirectory(folder) || !Files.isReadable(folder)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -102,6 +108,7 @@ public class ProjectFolderService {
 
         String folderPath = folder.toString();
 
+        // Ensure the resolved path fits within the database column limit.
         if (folderPath.length() > 2048) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -109,6 +116,7 @@ public class ProjectFolderService {
             );
         }
 
+        // Prevent the same project folder from being linked multiple times.
         if (repository.existsByFolderPath(folderPath)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -118,9 +126,11 @@ public class ProjectFolderService {
 
         String name = request.name();
 
+        // Use the directory name when the user does not provide a custom project name.
         if (name == null || name.isBlank()) {
             Path folderName = folder.getFileName();
 
+            // Root directories have no folder name to use as a default.
             if (folderName == null) {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
@@ -133,6 +143,7 @@ public class ProjectFolderService {
             name = name.trim();
         }
 
+        // Ensure the project name fits within the database column limit.
         if (name.length() > 255) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -140,6 +151,7 @@ public class ProjectFolderService {
             );
         }
 
+        // Flush immediately so database constraint violations can be handled within this method.
         try {
             repository.saveAndFlush(new LinkedFolder(name, folderPath));
         } catch (DataIntegrityViolationException exception) {

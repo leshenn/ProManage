@@ -10,6 +10,9 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+/*
+Represents a registered directory containing project folders
+*/
 @Entity
 @Table(name = "project_sources")
 @Getter

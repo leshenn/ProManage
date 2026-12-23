@@ -1,8 +1,15 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { addProjectSource } from "../api/projectSourcesApi";
+import type { ProjectSource } from '../types/projectSource'
 
-export default function AddSourceForm() {
+type AddSourceFormProps = {
+  onSourceAdded: (source: ProjectSource) => void
+}
+
+export default function AddSourceForm({
+    onSourceAdded,
+}: AddSourceFormProps) {
     const [directoryPath, setDirectoryPath] = useState('')
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState<string | null>(null)
@@ -28,9 +35,12 @@ export default function AddSourceForm() {
                 directoryPath: directoryPath.trim(),
             })
 
+            onSourceAdded(response)
+
             setReceivedPath(response.directoryPath)
             setDirectoryPath('')
-        } catch (error) {
+
+            } catch (error) {
             setError(
                 error instanceof Error
                 ? error.message

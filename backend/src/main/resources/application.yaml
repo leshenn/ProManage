@@ -11,6 +11,3 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
-
-promanage:
-  projects-directory: "C:/Project"

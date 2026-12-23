@@ -1,184 +1,156 @@
-.counter {
-  font-size: 16px;
-  padding: 5px 10px;
-  border-radius: 5px;
-  color: var(--accent);
-  background: var(--accent-bg);
-  border: 2px solid transparent;
-  transition: border-color 0.3s;
-  margin-bottom: 24px;
-
-  &:hover {
-    border-color: var(--accent-border);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
+/* ProManage workspace */
+:root {
+  color-scheme: light;
+  --ink: #18273c;
+  --muted: #54657b;
+  --line: #dce3ec;
+  --primary: #2456c6;
+  --tint: #edf3ff;
+  font: 16px/1.5 "Segoe UI", system-ui, sans-serif;
+  background: #f4f7fb;
+  color: var(--ink);
+  letter-spacing: normal;
 }
 
-.hero {
-  position: relative;
+*, *::before, *::after { box-sizing: border-box; }
+#root { width: 100%; border: 0; text-align: left; }
+main, nav { --gutter: max(5vw, (100vw - 1080px) / 2); }
+main { padding: 40px var(--gutter) 72px; overflow-wrap: anywhere; }
+main h1, main h2, main h3 { margin: 0; line-height: 1.25; color: var(--ink); font-weight: 650; }
+main h1 { font-size: clamp(1.8rem, 4vw, 2.25rem); letter-spacing: -.035em; }
+main h2 { font-size: 1.2rem; margin-bottom: 16px; }
+main h3 { font-size: 1rem; }
+main p { color: var(--muted); font-size: .925rem; }
+main > h1 + p { margin-top: 8px; }
+main ul { list-style: none; padding: 0; margin: 0; }
 
-  .base,
-  .framework,
-  .vite {
-    inset-inline: 0;
-    margin: 0 auto;
-  }
-
-  .base {
-    width: 170px;
-    position: relative;
-    z-index: 0;
-  }
-
-  .framework,
-  .vite {
-    position: absolute;
-  }
-
-  .framework {
-    z-index: 1;
-    top: 34px;
-    height: 28px;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(44deg) rotateY(39deg)
-      scale(1.4);
-  }
-
-  .vite {
-    z-index: 0;
-    top: 107px;
-    height: 26px;
-    width: auto;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(40deg) rotateY(39deg)
-      scale(0.8);
-  }
-}
-
-#center {
+/* Navigation and controls */
+nav {
   display: flex;
-  flex-direction: column;
-  gap: 25px;
-  place-content: center;
-  place-items: center;
-  flex-grow: 1;
-
-  @media (max-width: 1024px) {
-    padding: 32px 20px 24px;
-    gap: 18px;
-  }
-}
-
-#next-steps {
-  display: flex;
-  border-top: 1px solid var(--border);
-  text-align: left;
-
-  & > div {
-    flex: 1 1 0;
-    padding: 32px;
-    @media (max-width: 1024px) {
-      padding: 24px 20px;
-    }
-  }
-
-  .icon {
-    margin-bottom: 16px;
-    width: 22px;
-    height: 22px;
-  }
-
-  @media (max-width: 1024px) {
-    flex-direction: column;
-    text-align: center;
-  }
-}
-
-#docs {
-  border-right: 1px solid var(--border);
-
-  @media (max-width: 1024px) {
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
-}
-
-#next-steps ul {
-  list-style: none;
-  padding: 0;
-  display: flex;
+  align-items: center;
   gap: 8px;
-  margin: 32px 0 0;
-
-  .logo {
-    height: 18px;
-  }
-
-  a {
-    color: var(--text-h);
-    font-size: 16px;
-    border-radius: 6px;
-    background: var(--social-bg);
-    display: flex;
-    padding: 6px 12px;
-    align-items: center;
-    gap: 8px;
-    text-decoration: none;
-    transition: box-shadow 0.3s;
-
-    &:hover {
-      box-shadow: var(--shadow);
-    }
-    .button-icon {
-      height: 18px;
-      width: 18px;
-    }
-  }
-
-  @media (max-width: 1024px) {
-    margin-top: 20px;
-    flex-wrap: wrap;
-    justify-content: center;
-
-    li {
-      flex: 1 1 calc(50% - 8px);
-    }
-
-    a {
-      width: 100%;
-      justify-content: center;
-      box-sizing: border-box;
-    }
-  }
+  padding: 14px var(--gutter);
+  background: #14253f;
 }
-
-#spacer {
-  height: 88px;
-  border-top: 1px solid var(--border);
-  @media (max-width: 1024px) {
-    height: 48px;
-  }
+nav::before {
+  content: "ProManage";
+  color: white;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -.04em;
+  margin-right: auto;
+  padding-left: 38px;
+  background: linear-gradient(#77dcd6 0 0) left 5px / 26px 7px no-repeat,
+              linear-gradient(#91baff 0 0) left 15px / 19px 7px no-repeat,
+              linear-gradient(#91baff 0 0) left 25px / 10px 4px no-repeat;
 }
+button, main a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 .9rem/1.3 "Segoe UI", system-ui, sans-serif;
+  text-decoration: none;
+  border: 0;
+  border-radius: 8px;
+  min-height: 44px;
+  padding: 10px 18px;
+  background: var(--primary);
+  color: white;
+  cursor: pointer;
+}
+button:enabled:hover { background: #19439e; }
+button:disabled { background: #e5eaf1; color: #58677c; cursor: not-allowed; }
+nav button { background: transparent; color: #d1dded; }
+nav button:enabled:hover { background: #233b5b; }
+#root:has(#link-folder-heading) nav button:first-child,
+#root:has(main > h1 + p) nav button:last-child {
+  background: #304969;
+  color: white;
+  box-shadow: inset 0 -3px #77dcd6;
+}
+:focus-visible { outline: 3px solid #4083ef; outline-offset: 3px; }
+nav :focus-visible { outline-color: #77dcd6; }
 
-.ticks {
-  position: relative;
+/* Forms */
+main > section, main > div { margin-top: 28px; }
+main > section:has(> form), article {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: clamp(16px, 3vw, 26px);
+  box-shadow: 0 3px 8px rgb(27 48 80 / 4%);
+}
+fieldset, form:has(#directoryPath) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  align-items: start;
+}
+fieldset { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto; }
+form label { display: block; font-size: .875rem; line-height: 20px; font-weight: 600; margin-bottom: 7px; }
+form button { margin-top: 27px; }
+input[type="text"] {
   width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: .95rem;
+  border: 1px solid #b8c5d6;
+  border-radius: 8px;
+  color: var(--ink);
+  background: #fbfcff;
+}
+#project-name-help { font-size: .82rem; margin-top: 6px; }
+main [role="status"], main [role="alert"], main > section + p {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--tint);
+  color: #264b8b;
+}
+main [role="alert"] { background: #fff0ef; color: #a2232b; }
+main section [role="status"] { background: #e4f7ef; color: #12634b; }
 
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    top: -4.5px;
-    border: 5px solid transparent;
-  }
+/* Saved projects */
+main > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 305px), 1fr));
+  gap: 18px;
+}
+main > div article { display: flex; flex-direction: column; align-items: flex-start; }
+article h2 { margin-bottom: 8px; }
+article h2 + p, article h3 { font-family: Consolas, monospace; font-size: .9rem; line-height: 1.6; }
+article h2 + p { margin-bottom: 22px; }
+main a, article > button:enabled { color: #204fae; background: var(--tint); }
+main a { margin-top: auto; }
+main a:hover, article > button:enabled:hover { background: #dbe8ff; }
 
-  &::before {
-    left: 0;
-    border-left-color: var(--border);
-  }
-  &::after {
-    right: 0;
-    border-right-color: var(--border);
-  }
+/* Directory scans and folder selection */
+main > section > ul { display: grid; gap: 14px; }
+article:has(> h3) { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+article h3 { flex: 1 1 240px; min-width: 0; }
+article > section, article > h3 ~ p { flex-basis: 100%; }
+article section { border-top: 1px solid var(--line); padding-top: 10px; }
+article label { display: flex; gap: 10px; padding: 11px; align-items: center; cursor: pointer; border-radius: 6px; }
+article section > label { font-weight: 600; }
+article section ul { max-height: 45vh; overflow: auto; margin: 6px 0 16px; }
+article label:hover { background: #f5f7fb; }
+article label:has(:checked) { background: var(--tint); color: #204fae; }
+input[type="checkbox"] { width: 17px; height: 17px; margin: 0; flex: none; accent-color: var(--primary); }
+article section p { margin-bottom: 12px; }
+
+@media (max-width: 760px) {
+  fieldset, form:has(#directoryPath) { grid-template-columns: 1fr; }
+  form button { margin-top: 0; }
+  main { padding-top: 26px; }
+}
+@media (max-width: 540px) {
+  nav { flex-wrap: wrap; }
+  nav::before { width: 100%; }
+  nav button { flex: 1; padding-inline: 6px; }
+  article button, main a { width: 100%; }
 }

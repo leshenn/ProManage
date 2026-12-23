@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.io.IOException;
 import java.util.List;
 
 @RestController
@@ -28,7 +27,7 @@ public class ProjectFolderController {
     }
 
     @GetMapping
-    public List<ProjectFolder> getProjects() throws IOException {
+    public List<ProjectFolder> getProjects() {
         return service.getFolders();
     }
 
