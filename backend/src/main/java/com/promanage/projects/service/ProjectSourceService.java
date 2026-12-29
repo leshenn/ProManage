@@ -2,7 +2,6 @@ package com.promanage.projects.service;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.InvalidPathException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -20,21 +19,27 @@ import com.promanage.projects.dto.AddProjectSourceRequest;
 import com.promanage.projects.dto.AddProjectsRequest;
 import com.promanage.projects.dto.ProjectFolder;
 import com.promanage.projects.entity.LinkedFolder;
+import com.promanage.projects.entity.ProjectSource;
+import com.promanage.projects.repository.LinkedFolderRepository;
 import com.promanage.projects.repository.ProjectSourceRepository;
+import com.promanage.shared.validation.DirectoryValidator;
 
 import jakarta.transaction.Transactional;
 
-import com.promanage.projects.entity.ProjectSource;
-import com.promanage.projects.repository.LinkedFolderRepository;
+
 
 @Service
 public class ProjectSourceService {
     private final ProjectSourceRepository projectSourceRepository;
     private final LinkedFolderRepository linkedFolderRepository;
+    private final DirectoryValidator directoryValidator;
 
-    public ProjectSourceService(ProjectSourceRepository projectSourceRepository, LinkedFolderRepository linkedFolderRepository) {
+    public ProjectSourceService(ProjectSourceRepository projectSourceRepository, 
+                                LinkedFolderRepository linkedFolderRepository,
+                                DirectoryValidator directoryValidator) {
         this.projectSourceRepository = projectSourceRepository;
         this.linkedFolderRepository = linkedFolderRepository;
+        this.directoryValidator = directoryValidator;
     }
 
     /**
@@ -47,80 +52,15 @@ public class ProjectSourceService {
      */
     public ProjectSource addSource(AddProjectSourceRequest request) {
 
-        Path projectsDirectory = parseDirectoryPath(request.directoryPath());
-
         // Resolve the real path before checking for duplicates so that
         // different references to the same directory are handled consistently.
-        projectsDirectory = validateDirectory(projectsDirectory);
+        Path projectsDirectory = directoryValidator.validate(request.directoryPath());
 
         validateDuplicateDirectory(projectsDirectory);
 
         ProjectSource projectSource = createProjectSource(projectsDirectory);
 
         return projectSourceRepository.save(projectSource);
-    }
-
-    /**
-    * Converts the supplied directory path into a Path object.
-    *
-    * @throws ResponseStatusException if the path format is invalid
-    */
-    private Path parseDirectoryPath(String directoryPath) {
-        try {
-            return Path.of(directoryPath.trim());
-        } catch (InvalidPathException exception) {
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "The provided directory path is invalid.",
-                exception
-            );
-        }
-    }
-
-    /**
-    * Ensures the path is absolute and points to an existing,
-    * readable directory.
-    *
-    * @return the resolved real path of the directory
-    */
-    private Path validateDirectory(Path projectsDirectory) {
-        if (!projectsDirectory.isAbsolute()) {
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Please provide an absolute directory path."
-            );
-        }
-
-        if(!Files.exists(projectsDirectory)) {
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Directory does not exist."
-            );
-        }
-
-        if(!Files.isDirectory(projectsDirectory)) {
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "The provided path is not a directory"
-            );
-        }
-
-        if(!Files.isReadable(projectsDirectory)) {
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Directory is not readable"
-            );
-        }
-
-        try {
-            return projectsDirectory.toRealPath();
-        } catch (IOException exception) {
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Unable to resolve the directory path.",
-                exception
-            );
-        }
     }
 
     /**
@@ -159,11 +99,8 @@ public class ProjectSourceService {
     public List<ProjectFolder> scanSource(Long sourceId) {
         ProjectSource source = getSourceById(sourceId);
 
-        Path directory = parseDirectoryPath(source.getDirectoryPath());
-
-        // Revalidate the directory in case it has been moved,
-        // deleted or become inaccessible since registration
-        directory = validateDirectory(directory);
+        // Revalidate the directory in case it has become inaccessible.
+        Path directory = directoryValidator.validate(source.getDirectoryPath());
 
         // Scan only the immediate contents of the source directory
         try(Stream<Path> entries = Files.list(directory)) {
@@ -203,8 +140,7 @@ public class ProjectSourceService {
     public void addProjects(Long sourceId, AddProjectsRequest request) {
         ProjectSource source = getSourceById(sourceId);
 
-        Path sourcePath = parseDirectoryPath(source.getDirectoryPath());
-        sourcePath = validateDirectory(sourcePath);
+        Path sourcePath = directoryValidator.validate(source.getDirectoryPath());
 
         List<String> selectedFolders = request.folderPaths();
 
@@ -214,9 +150,7 @@ public class ProjectSourceService {
         Set<Path> processedPaths = new HashSet<>();
 
         for(String path : selectedFolders) {
-            Path projectPath = parseDirectoryPath(path);
-
-            projectPath = validateDirectory(projectPath);
+            Path projectPath = directoryValidator.validate(path);
 
             // Ensure the project is an immediate child of the selected project source
             if (!sourcePath.equals(projectPath.getParent())) {
