@@ -1,4 +1,4 @@
-import type { Project } from "../types/project";
+import type { ScannedFolder } from "../types/project";
 import type { AddProjectSourceRequest, AddProjectsRequest, ProjectSource } from "../types/projectSource";
 
 
@@ -38,7 +38,7 @@ export async function getProjectSources(
 export async function scanProjectSource(
     sourceId: number,
     signal?: AbortSignal,
-): Promise<Project[]> {
+): Promise<ScannedFolder[]> {
     const response = await fetch(`/api/project-sources/${sourceId}/folders`, {
         method: 'GET',
         signal,

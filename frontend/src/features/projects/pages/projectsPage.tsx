@@ -1,10 +1,16 @@
+import './homepage.css'
 import { useEffect, useState } from 'react'
 import { getProjects } from '../api/projectsApi'
 import ProjectList from '../components/ProjectList'
 import LinkFolderForm from '../components/LinkFolderForm'
 import type { Project } from '../types/project'
 
-export default function ProjectsPage() {
+type ProjectsPageProps = {
+    onOpenProject: (project: Project) => void
+}
+
+export default function ProjectsPage(props: ProjectsPageProps) {
+  const [showForm, setShowForm] = useState(false)
   const [projects, setProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -26,7 +32,7 @@ export default function ProjectsPage() {
       } catch {
         if (!controller.signal.aborted) {
           setError(
-            'Could not load folders. Check that the backend is running and the configured directory exists.',
+            'Could not load projects. Check that the backend is running.',
           )
         }
       } finally {
@@ -46,16 +52,35 @@ export default function ProjectsPage() {
   }
 
   return (
-    <main>
-      <h1>My projects</h1>
+    <main className="home">
+      {/* 1. Title, project count and folder form toggle */}
+      <header className="home-header">
+        <h1>
+          My projects
+          {!loading && !error && <span className="home-count">{projects.length}</span>}
+        </h1>
+        <button
+          type="button"
+          aria-expanded={showForm}
+          aria-controls="home-link-form"
+          onClick={() => setShowForm(open => !open)}
+        >
+          {showForm ? 'Close form' : '+ Link a folder'}
+        </button>
+      </header>
 
-      <LinkFolderForm onLinked={handleFolderLinked} />
+      {/* 2. Edit the fields and instructions in LinkFolderForm.tsx */}
+      <section id="home-link-form" hidden={!showForm}>
+        <LinkFolderForm onLinked={handleFolderLinked} />
+      </section>
 
-      {loading && <p role="status">Loading folders…</p>}
+      {/* 3. Loading and error messages */}
+      {loading && <p role="status">Loading projects…</p>}
       {error && <p role="alert">{error}</p>}
 
+      {/* 4. Project grid and empty state */}
       {!loading && !error && (
-        <ProjectList projects={projects} />
+        <ProjectList projects={projects} onOpenProject={props.onOpenProject} />
       )}
     </main>
   )

@@ -1,0 +1,58 @@
+/* Keep the file browser independent of the project cards and source forms. */
+.explorer { --pad: clamp(14px, 3vw, 26px); --type: clamp(54px, 15vw, 148px); }
+.explorer button { background: transparent; color: var(--primary); }
+.explorer button:enabled:hover { background: var(--tint); }
+.explorer .ex-back { padding: 0 6px; margin: 0 0 12px -6px; min-height: 34px; }
+.ex-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 18px; }
+.ex-header p { margin-top: 6px; font: .9rem/1.6 Consolas, monospace; }
+.ex-header a { margin: 0; background: var(--primary); color: white; }
+.ex-header a:hover { background: #19439e; }
+
+.ex-panel {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+  overflow: hidden;
+  box-shadow: 0 5px 20px rgb(27 48 80 / 5%);
+}
+.ex-toolbar, .ex-path, .ex-path > span { display: flex; align-items: center; gap: 7px; }
+.ex-toolbar { padding: 14px var(--pad); border-bottom: 1px solid var(--line); gap: 14px; }
+.ex-path { flex-wrap: wrap; color: #8998ac; min-width: 0; }
+.ex-path button { min-height: 34px; padding: 4px 6px; text-align: left; overflow-wrap: anywhere; }
+.ex-path button[aria-current] { color: var(--ink); }
+.explorer .ex-up { min-height: 36px; width: 36px; flex: none; padding: 0; border: 1px solid var(--line); font-size: 20px; }
+.explorer .ex-up:disabled { color: #8491a2; background: #f7f9fc; }
+.ex-columns, .explorer .ex-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) var(--type) 14px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px var(--pad);
+}
+.ex-columns, .ex-panel footer {
+  background: #f7f9fc;
+  color: var(--muted);
+  font-size: .83rem;
+  border-block: 1px solid var(--line);
+}
+.ex-columns { border-top: 0; font-weight: 600; }
+.ex-columns span:first-child { grid-column: span 2; }
+.ex-panel footer { border-bottom: 0; padding: 12px var(--pad); }
+.ex-panel li + li { border-top: 1px solid #edf1f6; }
+.explorer .ex-row {
+  width: 100%;
+  min-height: 51px;
+  text-align: left;
+  border-radius: 0;
+  font-size: .96rem;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.ex-row svg { width: 22px; height: 22px; color: #788aa2; }
+.ex-row small { color: var(--muted); font-weight: 400; font-size: .86rem; }
+.ex-row > span:last-child { font-size: 21px; line-height: 1; color: #657c98; }
+.explorer button.ex-row:hover { color: var(--primary); box-shadow: inset 3px 0 var(--primary); }
+.ex-row:focus-visible { outline-offset: -3px; }
+.ex-panel > p { margin: 18px; }
+.ex-empty { text-align: center; padding: 32px 0; }
+.ex-panel > ul { display: block; }
