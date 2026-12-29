@@ -1,7 +1,7 @@
 import type { ProjectSource } from '../types/projectSource'
 import { useState } from 'react'
 import { scanProjectSource, addProjects } from '../api/projectSourcesApi'
-import type { Project } from '../types/project'
+import type { ScannedFolder } from '../types/project'
 
 type ProjectSourceCardProps = {
     source: ProjectSource
@@ -10,7 +10,7 @@ type ProjectSourceCardProps = {
 export default function ProjectSourceCard(props: ProjectSourceCardProps) {
 
     // State
-    const [folders, setFolders] = useState<Project[]>([])
+    const [folders, setFolders] = useState<ScannedFolder[]>([])
     const [selectedFolders, setSelectedFolders] = useState<string[]>([])
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState<string | null>(null)

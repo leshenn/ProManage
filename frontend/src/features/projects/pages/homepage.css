@@ -1,0 +1,121 @@
+/* MY PROJECTS HOMEPAGE
+   Title and controls: ProjectsPage.tsx
+   Empty message: ../components/ProjectList.tsx
+   Project names and links: ../components/ProjectCard.tsx
+   Navigation and shared form styles: src/App.css
+*/
+
+/* 1. CUSTOMISE HERE — colours, sizing and spacing */
+.home {
+  --primary: #2456c6;         /* Buttons, links and folder icons */
+  --folder-front: #72a6fc;    /* Lighter part of the icon */
+  --ink: #162941;             /* Titles */
+  --muted: #51627a;           /* Folder locations */
+  --surface: #fff;            /* Card and form background */
+  --line: #dbe3ee;            /* Borders and dividers */
+  --tint: #e7efff;            /* Count and icon background */
+  --card-min: 306px;          /* Minimum width before cards wrap */
+  --card-gap: 18px;           /* Space between cards */
+  --card-padding: 22px;       /* Space inside cards */
+  --radius: 16px;             /* Rounded corners */
+}
+
+/* 2. PAGE HEADER — title, count and link button */
+.home-header, .home-header h1 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.home-header { justify-content: space-between; }
+.home-count {
+  padding: 4px 11px;
+  border-radius: 20px;
+  color: var(--primary);
+  background: var(--tint);
+  font: 600 .92rem/1.4 var(--sans);
+  letter-spacing: normal;
+}
+.home button[type="submit"]:enabled, .home-header button { background: var(--primary); }
+.home button[type="submit"]:enabled:hover, .home-header button:hover { filter: brightness(.9); }
+
+/* 3. EXPANDABLE FORM AND EMPTY LIBRARY */
+#home-link-form, .home-empty {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: var(--card-padding);
+}
+.home .home-empty { text-align: center; padding-block: 56px; border-style: dashed; }
+.home-empty h2 { margin-bottom: 8px; }
+
+/* 4. GRID — keep single projects the same width as other cards */
+.home .home-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min)), 1fr));
+  gap: var(--card-gap);
+}
+.home .home-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: var(--card-padding);
+  border: 1px solid var(--line);
+  box-shadow: 0 3px 9px #172f5408;
+}
+.home .home-card:focus-within, .home .home-card:hover {
+  border-color: #a8bee4;
+  box-shadow: 0 5px 16px #172f5410;
+}
+
+/* 5. CLICKABLE PROJECT TITLE AND ICON */
+.home-card h2 { margin-bottom: 15px; }
+.home .home-project {
+  display: grid;
+  grid-template-columns: 42px minmax(0,1fr) 22px;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.home .home-project:enabled:hover { color: var(--primary); background: transparent; }
+.home-project svg {
+  width: 42px;
+  padding: 8px;
+  border-radius: 12px;
+  color: var(--primary);
+  background: var(--tint);
+}
+.home-project span:last-child { color: var(--primary); text-align: right; }
+
+/* 6. PATH AND VS CODE ACTION */
+.home-card .home-path {
+  font: .86rem/1.6 Consolas, monospace;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  margin: 0 0 22px;
+}
+.home .home-card a {
+  margin-top: auto;
+  justify-content: space-between;
+  background: transparent;
+  color: var(--primary);
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: 14px 0 0;
+  min-height: 38px;
+}
+.home .home-card a:hover { background: transparent; text-decoration: underline; }
+
+/* 7. SMALL SCREENS */
+@media (max-width: 520px) {
+  .home { --card-padding: 17px; --card-gap: 14px; }
+  .home-header button { width: 100%; }
+}

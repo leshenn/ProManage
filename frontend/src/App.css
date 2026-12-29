@@ -143,6 +143,7 @@ article label:has(:checked) { background: var(--tint); color: #204fae; }
 input[type="checkbox"] { width: 17px; height: 17px; margin: 0; flex: none; accent-color: var(--primary); }
 article section p { margin-bottom: 12px; }
 
+
 @media (max-width: 760px) {
   fieldset, form:has(#directoryPath) { grid-template-columns: 1fr; }
   form button { margin-top: 0; }
