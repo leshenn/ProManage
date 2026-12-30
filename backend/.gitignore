@@ -33,3 +33,10 @@ build/
 .vscode/
 
 /data/
+
+# Local application databases
+*.mv.db
+*.trace.db
+
+# Encrypted credential vaults
+*.kdbx

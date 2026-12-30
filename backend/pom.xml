@@ -83,7 +83,14 @@
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
 			<version>3.3.0</version>
 		</dependency>
-	</dependencies>
+
+		<!-- KeePass encrypted credential vault -->
+		<dependency>
+			<groupId>org.linguafranca.pwdb</groupId>
+			<artifactId>KeePassJava2.kdbx.database</artifactId>
+			<version>3.1.0</version>
+		</dependency>
+		</dependencies>
 
 	<build>
 		<plugins>

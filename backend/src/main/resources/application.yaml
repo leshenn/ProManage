@@ -2,12 +2,27 @@ spring:
   application:
     name: promanage-backend
 
+  # Local H2 database configuration
   datasource:
-    url: jdbc:h2:file:./data/promanage
+    url: "jdbc:h2:file:${promanage.storage.database-path}"
     username: sa
-    password: ""
     driver-class-name: org.h2.Driver
 
+  # Automatically update database tables from JPA entities
   jpa:
     hibernate:
       ddl-auto: update
+
+
+# ProManage application storage
+promanage:
+  storage:
+
+    # Root directory for all local application data
+    base-path: "${user.home}/.promanage"
+
+    # H2 relational database
+    database-path: "${promanage.storage.base-path}/data/promanage"
+
+    # Encrypted KeePass credential vault
+    vault-path: "${promanage.storage.base-path}/vault/credentials.kdbx"
