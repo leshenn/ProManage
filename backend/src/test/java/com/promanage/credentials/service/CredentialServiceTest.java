@@ -570,6 +570,110 @@ class CredentialServiceTest {
         assertEquals("UpdateCredentialRequest[REDACTED]", replacement().toString());
     }
 
+    @Test
+    void shouldDeleteCredential() throws IOException {
+        UUID id = addTestCredential();
+
+        service.deleteCredential(1L, id, password);
+
+        assertTrue(service.getCredentials(1L, password).isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> service.revealPassword(1L, id, password));
+    }
+
+    @Test
+    void shouldPersistCredentialDeletion() throws IOException {
+        UUID id = addTestCredential();
+        UUID groupId = project.getCredentialGroupId();
+
+        service.deleteCredential(1L, id, password);
+
+        var reopened = store.openVault(password);
+        assertNotNull(reopened.findGroup(groupId));
+        assertNull(reopened.findEntry(id));
+    }
+
+    @Test
+    void shouldPreserveOtherCredentials() throws IOException {
+        UUID removedId = addTestCredential();
+        // A duplicate title ensures deletion uses the UUID.
+        service.addCredential(1L, password, new AddCredentialRequest(
+                "Hosting", "other", "second dummy".toCharArray(), null, null));
+        UUID retainedId = service.getCredentials(1L, password).stream()
+                .filter(summary -> !summary.id().equals(removedId))
+                .findFirst().orElseThrow().id();
+
+        service.deleteCredential(1L, removedId, password);
+
+        var entries = store.openVault(password).findGroup(project.getCredentialGroupId()).getEntries();
+        assertEquals(1, entries.size());
+        assertEquals(retainedId, entries.getFirst().getUuid());
+        assertEquals("other", entries.getFirst().getUsername());
+        assertEquals("second dummy", entries.getFirst().getPassword());
+    }
+
+    @Test
+    void shouldPreserveEmptyCredentialGroup() throws IOException {
+        UUID id = addTestCredential();
+        UUID groupId = project.getCredentialGroupId();
+        clearInvocations(repository);
+
+        service.deleteCredential(1L, id, password);
+
+        assertEquals(groupId, project.getCredentialGroupId());
+        var group = store.openVault(password).findGroup(groupId);
+        assertNotNull(group);
+        assertEquals(0, group.getEntriesCount());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void shouldRejectCrossProjectDeletion() throws IOException {
+        UUID id = addTestCredential();
+        var other = new LinkedFolder("Other", "C:/Projects/Other");
+        when(repository.findById(2L)).thenReturn(Optional.of(other));
+        service.addCredential(2L, password, credential("Hosting"));
+        UUID otherId = service.getCredentials(2L, password).getFirst().id();
+
+        assertThrows(IllegalArgumentException.class, () -> service.deleteCredential(2L, id, password));
+
+        var reopened = store.openVault(password);
+        assertEquals(id, reopened.findGroup(project.getCredentialGroupId()).getEntries().getFirst().getUuid());
+        assertEquals(otherId, reopened.findGroup(other.getCredentialGroupId()).getEntries().getFirst().getUuid());
+    }
+
+    @Test
+    void shouldRejectIncorrectPasswordOnDeletion() throws IOException {
+        UUID id = addTestCredential();
+
+        assertThrows(IllegalStateException.class, () ->
+                service.deleteCredential(1L, id, "wrong".toCharArray()));
+
+        assertEquals("dummy password", service.revealPassword(1L, id, password).password());
+    }
+
+    @Test
+    void shouldRejectUnknownCredentialDeletion() throws IOException {
+        UUID id = addTestCredential();
+        UUID unknown = UUID.randomUUID();
+
+        assertThrows(IllegalArgumentException.class, () -> service.deleteCredential(1L, unknown, password));
+
+        var summaries = service.getCredentials(1L, password);
+        assertEquals(1, summaries.size());
+        assertEquals(id, summaries.getFirst().id());
+    }
+
+    @Test
+    void shouldNotCreateGroupDuringDeletion() throws IOException {
+        var error = assertThrows(ResponseStatusException.class,
+                () -> service.deleteCredential(1L, UUID.randomUUID(), password));
+
+        assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
+        assertNull(project.getCredentialGroupId());
+        assertEquals(0, store.openVault(password).getRootGroup().getGroupsCount());
+        verify(repository, never()).save(any());
+    }
+
     private UpdateCredentialRequest replacement() {
         return new UpdateCredentialRequest("Production", "operator", " new dummy ".toCharArray(),
                 "https://example.org", "Updated");

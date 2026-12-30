@@ -57,7 +57,7 @@ public class CredentialEntryService {
     ) {
         // Validate the updated credential information.
         validateEntry(group, title);
-        
+
         if (password != null) {
             validatePassword(password);
         }
@@ -191,4 +191,6 @@ public class CredentialEntryService {
             );
         }
     }
+
+    
 }

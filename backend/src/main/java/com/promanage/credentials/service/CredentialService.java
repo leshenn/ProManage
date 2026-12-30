@@ -269,6 +269,48 @@ public class CredentialService {
     }
 
     /**
+     * Deletes an existing credential belonging to
+     * the selected project.
+     */
+     public synchronized void deleteCredential(
+                            Long projectId,
+                            UUID entryId,
+                            char[] masterPassword
+     ) throws IOException {
+
+        // Retrieve the selected project from H2.
+        LinkedFolder project = projectLookupService.getProjectById(
+                projectId
+        );
+
+        // Retrieve the project's credential group reference.
+        UUID groupId = project.getCredentialGroupId();
+
+        // Open the vault and persist the deletion.
+        vaultStore.saveVault(masterPassword, database -> {
+
+                if (groupId == null) {
+                throw new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Credential not found."
+                );
+                }
+
+                // Retrieve the project's credential group.
+                Group group = credentialGroupService.getGroupById(
+                        database,
+                        groupId
+                );
+
+                // Remove the selected credential.
+                credentialEntryService.deleteEntry(
+                        group,
+                        entryId
+                );
+        });
+     }
+
+    /**
      * Updates an existing credential within the selected project.
      * Preserves the existing password when no replacement is supplied.
      */
