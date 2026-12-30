@@ -5,6 +5,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
+import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -96,6 +97,52 @@ public class KeePassVaultTest {
                 IllegalStateException.class,
                 () -> KdbxDatabase.load(incorrectCredentials, input)
             );
+        }
+    }
+
+
+    @Test
+    void shouldRecogniseRegularFileEvenIfNotDatabase(
+            @TempDir Path temporaryDirectory
+    ) throws IOException {
+
+        Path vaultPath = temporaryDirectory.resolve("credentials.kdbx");
+
+        Files.writeString(vaultPath, "This is just a text file");
+
+        KeePassVaultStore store = new KeePassVaultStore(
+                vaultPath.toString()
+        );
+
+        assertTrue(store.vaultExists());
+    }
+
+    @Test
+    void shouldCreateVault(
+            @TempDir Path temporaryDirectory
+    ) throws IOException {
+
+        // Arrange
+        Path vaultPath = temporaryDirectory
+                .resolve("vault")
+                .resolve("credentials.kdbx");
+
+        KeePassVaultStore store = new KeePassVaultStore(
+                vaultPath.toString()
+        );
+
+        char[] password = "FictionalTestPassword123!".toCharArray();
+
+        try {
+            // Act
+            store.createVault(password);
+
+            // Assert
+            assertTrue(store.vaultExists());
+            assertTrue(Files.size(vaultPath) > 0);
+
+        } finally {
+            Arrays.fill(password, '\0');
         }
     }
 }

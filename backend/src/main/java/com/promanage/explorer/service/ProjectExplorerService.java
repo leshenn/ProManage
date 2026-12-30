@@ -16,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.promanage.explorer.dto.ExplorerEntry;
 import com.promanage.projects.entity.LinkedFolder;
 import com.promanage.projects.repository.LinkedFolderRepository;
+import com.promanage.projects.service.ProjectLookupService;
 import com.promanage.shared.validation.DirectoryValidator;
 
 /**
@@ -27,10 +28,14 @@ public class ProjectExplorerService {
 
     private final LinkedFolderRepository repository;
     private final DirectoryValidator directoryValidator;
+    private final ProjectLookupService projectLookupService;
 
-    public ProjectExplorerService(LinkedFolderRepository repository, DirectoryValidator directoryValidator) {
+    public ProjectExplorerService(LinkedFolderRepository repository, 
+                                  DirectoryValidator directoryValidator,
+                                  ProjectLookupService projectLookupService) {
         this.repository = repository;
         this.directoryValidator = directoryValidator;
+        this.projectLookupService = projectLookupService;
     }
 
     /**
@@ -41,7 +46,7 @@ public class ProjectExplorerService {
             String relativePath
     ) {
         // Retrieve the saved project.
-        LinkedFolder savedProject = getProjectById(projectId);
+        LinkedFolder savedProject = projectLookupService.getProjectById(projectId);
 
         // Validate the project's root directory.
         Path projectRoot = directoryValidator.validate(
@@ -58,17 +63,6 @@ public class ProjectExplorerService {
         return readDirectoryContents(projectRoot, requestedDirectory);
     }
     
-
-    /**
-     * Retrieves a saved project using its database ID.
-     */
-    private LinkedFolder getProjectById(Long projectId) {
-        return repository.findById(projectId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Project not found."
-                ));
-    }
 
     /**
      * Resolves and validates a requested directory within a project.
