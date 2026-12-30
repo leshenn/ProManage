@@ -1,5 +1,6 @@
 package com.promanage.credentials.service;
 
+import com.promanage.credentials.dto.AddCredentialRequest;
 import com.promanage.credentials.storage.KeePassVaultStore;
 import com.promanage.projects.entity.LinkedFolder;
 import com.promanage.projects.repository.LinkedFolderRepository;
@@ -12,14 +13,19 @@ import org.linguafranca.pwdb.kdbx.jackson.KdbxDatabase;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import tools.jackson.databind.json.JsonMapper;
+
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 class CredentialServiceTest {
@@ -34,8 +40,13 @@ class CredentialServiceTest {
         when(repository.findById(1L)).thenReturn(Optional.of(project));
         store = spy(new KeePassVaultStore(directory.resolve("test.kdbx").toString()));
         store.createVault(password);
-        service = new CredentialService(repository, new CredentialGroupService(),
-                store, new ProjectLookupService(repository));
+        service = new CredentialService(
+                repository,
+                new CredentialGroupService(),
+                store,
+                new ProjectLookupService(repository),
+                new CredentialEntryService()
+        );
     }
 
     @AfterEach
@@ -119,5 +130,350 @@ class CredentialServiceTest {
         assertThrows(IOException.class, () -> service.getOrCreateProjectGroup(1L, password));
         verify(repository, never()).save(any());
         assertEquals(0, store.openVault(password).getRootGroup().getGroupsCount());
+    }
+
+    @Test
+    void shouldAddCredentialToExistingGroup() throws IOException {
+        store.saveVault(password, db -> {
+            db.getRootGroup().addGroup("Other project");
+            db.getRootGroup().addGroup("Portfolio");
+        });
+        var groups = store.openVault(password).getRootGroup().getGroups();
+        UUID otherId = groups.getFirst().getUuid();
+        UUID targetId = groups.getLast().getUuid();
+        project.assignCredentialGroup(targetId);
+
+        service.addCredential(1L, password, credential("Hosting"));
+
+        var reopened = store.openVault(password);
+        assertEquals(2, reopened.getRootGroup().getGroupsCount());
+        assertEquals(0, reopened.findGroup(otherId).getEntriesCount());
+        assertEquals(1, reopened.findGroup(targetId).getEntriesCount());
+        assertEquals("Hosting", reopened.findGroup(targetId).getEntries().getFirst().getTitle());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void shouldCreateGroupWhenAddingFirstCredential() throws IOException {
+        service.addCredential(1L, password, credential("Hosting"));
+
+        UUID id = project.getCredentialGroupId();
+        assertNotNull(id);
+        var vault = store.openVault(password);
+        assertEquals(1, vault.getRootGroup().getGroupsCount());
+        var group = vault.findGroup(id);
+        assertNotNull(group);
+        assertEquals(project.getName(), group.getName());
+        assertEquals(1, group.getEntriesCount());
+        verify(repository).save(project);
+    }
+
+    @Test
+    void shouldAddMultipleCredentialsToSameProject() throws IOException {
+        service.addCredential(1L, password, credential("Hosting"));
+        UUID originalId = project.getCredentialGroupId();
+        service.addCredential(1L, password, credential("Database"));
+
+        assertEquals(originalId, project.getCredentialGroupId());
+        var vault = store.openVault(password);
+        assertEquals(1, vault.getRootGroup().getGroupsCount());
+        var titles = vault.findGroup(originalId).getEntries().stream()
+                .map(entry -> entry.getTitle()).sorted().toList();
+        assertEquals(List.of("Database", "Hosting"), titles);
+        verify(repository, times(1)).save(project);
+    }
+
+    @Test
+    void shouldRejectIncorrectMasterPasswordWhenAddingCredential() throws IOException {
+        assertThrows(IllegalStateException.class, () ->
+                service.addCredential(1L, "wrong".toCharArray(), credential("Hosting")));
+
+        assertNull(project.getCredentialGroupId());
+        assertEquals(0, store.openVault(password).getRootGroup().getGroupsCount());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void shouldRejectMissingProjectWhenAddingCredential() throws IOException {
+        when(repository.findById(99L)).thenReturn(Optional.empty());
+
+        var error = assertThrows(ResponseStatusException.class, () ->
+                service.addCredential(99L, password, credential("Hosting")));
+
+        assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
+        verify(store, never()).openVault(any());
+        verify(store, never()).saveVault(any(), any());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void shouldPersistNewCredentialAfterReopeningVault() throws IOException {
+        var request = credential("Hosting");
+        service.addCredential(1L, password, request);
+
+        var reopened = store.openVault(password);
+        var group = reopened.findGroup(project.getCredentialGroupId());
+        var saved = group.getEntries().getFirst();
+        assertNotNull(saved.getUuid());
+        assertEquals(request.title(), saved.getTitle());
+        assertEquals(request.username(), saved.getUsername());
+        assertArrayEquals(request.password(), saved.getPassword().toCharArray());
+        assertEquals(request.url(), saved.getUrl());
+        assertEquals(request.notes(), saved.getNotes());
+    }
+
+    @Test
+    void shouldReturnOnlySummaryFieldsWithoutWriting() throws IOException {
+        service.addCredential(1L, password, credential("Hosting"));
+        var saved = store.openVault(password).findGroup(project.getCredentialGroupId())
+                .getEntries().getFirst();
+        clearInvocations(store, repository);
+
+        var summaries = service.getCredentials(1L, password);
+
+        assertEquals(1, summaries.size());
+        var summary = summaries.getFirst();
+        assertEquals(saved.getUuid(), summary.id());
+        assertEquals("Hosting", summary.title());
+        assertEquals("tester", summary.username());
+
+        // Check the complete JSON shape so extra fields cannot silently appear.
+        var mapper = JsonMapper.builder().build();
+        var expected = mapper.createObjectNode();
+        expected.put("id", saved.getUuid().toString());
+        expected.put("title", "Hosting");
+        expected.put("username", "tester");
+        assertEquals(expected, mapper.readTree(mapper.writeValueAsString(summary)));
+        verify(store, never()).saveVault(any(), any());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void shouldSortSummariesAndExcludeOtherProjects() throws IOException {
+        var other = new LinkedFolder("Other", "C:/Projects/Other");
+        when(repository.findById(2L)).thenReturn(Optional.of(other));
+        service.addCredential(1L, password, credential("WordPress"));
+        service.addCredential(2L, password, credential("Private account"));
+        service.addCredential(1L, password, credential("database"));
+
+        var summaries = service.getCredentials(1L, password);
+
+        assertEquals(List.of("database", "WordPress"),
+                summaries.stream().map(summary -> summary.title()).toList());
+    }
+
+    @Test
+    void shouldReturnEmptyListWithoutCreatingGroup() throws IOException {
+        assertTrue(service.getCredentials(1L, password).isEmpty());
+
+        assertNull(project.getCredentialGroupId());
+        verify(store, never()).saveVault(any(), any());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void shouldReturnEmptyListForExistingEmptyGroup() throws IOException {
+        service.getOrCreateProjectGroup(1L, password);
+
+        assertTrue(service.getCredentials(1L, password).isEmpty());
+    }
+
+    @Test
+    void shouldRequireCorrectPasswordEvenWithoutGroup() {
+        assertThrows(IllegalStateException.class,
+                () -> service.getCredentials(1L, "wrong".toCharArray()));
+    }
+
+    @Test
+    void shouldRejectWrongPasswordForPopulatedGroup() throws IOException {
+        service.addCredential(1L, password, credential("Hosting"));
+
+        assertThrows(IllegalStateException.class,
+                () -> service.getCredentials(1L, "wrong".toCharArray()));
+    }
+
+    @Test
+    void shouldRejectUnknownProjectBeforeReadingCredentials() throws IOException {
+        when(repository.findById(99L)).thenReturn(Optional.empty());
+
+        var error = assertThrows(ResponseStatusException.class,
+                () -> service.getCredentials(99L, password));
+
+        assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
+        verify(store, never()).openVault(any());
+    }
+
+    @Test
+    void shouldReportMissingLinkedGroupInsteadOfReturningEmptyList() throws IOException {
+        UUID missing = UUID.randomUUID();
+        project.assignCredentialGroup(missing);
+
+        assertThrows(IllegalStateException.class, () -> service.getCredentials(1L, password));
+
+        assertEquals(missing, project.getCredentialGroupId());
+        verify(store, never()).saveVault(any(), any());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void shouldRetrieveCredentialDetailsById() throws IOException {
+        UUID id = addTestCredential();
+        service.addCredential(1L, password, credential("Another account"));
+
+        var details = service.getCredentialById(1L, id, password);
+
+        assertEquals(id, details.id());
+        assertEquals("Hosting", details.title());
+        assertEquals("tester", details.username());
+        assertEquals("https://example.com", details.url());
+        assertEquals("Test account", details.notes());
+    }
+
+    @Test
+    void shouldExcludePasswordFromCredentialDetailsJson() throws IOException {
+        UUID id = addTestCredential();
+        var details = service.getCredentialById(1L, id, password);
+
+        // Check the full JSON shape to catch any extra fields.
+        var mapper = JsonMapper.builder().build();
+        var expected = mapper.createObjectNode();
+        expected.put("id", id.toString());
+        expected.put("title", "Hosting");
+        expected.put("username", "tester");
+        expected.put("url", "https://example.com");
+        expected.put("notes", "Test account");
+        assertEquals(expected, mapper.readTree(mapper.writeValueAsString(details)));
+    }
+
+    @Test
+    void shouldRejectUnknownCredentialId() throws IOException {
+        addTestCredential();
+        UUID unknown = UUID.randomUUID();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.getCredentialById(1L, unknown, password));
+    }
+
+    @Test
+    void shouldRejectCredentialFromDifferentProject() throws IOException {
+        UUID id = addTestCredential();
+        var other = new LinkedFolder("Other", "C:/Projects/Other");
+        when(repository.findById(2L)).thenReturn(Optional.of(other));
+        service.addCredential(2L, password, credential("Hosting"));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.getCredentialById(2L, id, password));
+    }
+
+    @Test
+    void shouldRejectIncorrectMasterPasswordForDetails() throws IOException {
+        UUID id = addTestCredential();
+
+        assertThrows(IllegalStateException.class,
+                () -> service.getCredentialById(1L, id, "wrong".toCharArray()));
+    }
+
+    @Test
+    void shouldRejectDetailsForProjectWithoutCredentialGroup() throws IOException {
+        var error = assertThrows(ResponseStatusException.class,
+                () -> service.getCredentialById(1L, UUID.randomUUID(), password));
+
+        assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
+        assertNull(project.getCredentialGroupId());
+        verify(store, never()).saveVault(any(), any());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void shouldNotWriteWhenRetrievingCredentialDetails() throws IOException {
+        UUID id = addTestCredential();
+        clearInvocations(store, repository);
+
+        service.getCredentialById(1L, id, password);
+
+        verify(store, never()).saveVault(any(), any());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void shouldRevealPasswordForRequestedEntry() throws IOException {
+        UUID firstId = addTestCredential();
+        service.addCredential(1L, password, new AddCredentialRequest(
+                "Second account", "tester", " second dummy ".toCharArray(), null, null));
+        var secondId = service.getCredentials(1L, password).stream()
+                .filter(summary -> !summary.id().equals(firstId))
+                .findFirst().orElseThrow().id();
+
+        assertEquals(" second dummy ", service.revealPassword(1L, secondId, password).password());
+        assertEquals("dummy password", service.revealPassword(1L, firstId, password).password());
+    }
+
+    @Test
+    void shouldSerializeOnlyPasswordForReveal() throws IOException {
+        UUID id = addTestCredential();
+        var response = service.revealPassword(1L, id, password);
+
+        var mapper = JsonMapper.builder().build();
+        var expected = mapper.createObjectNode().put("password", "dummy password");
+        assertEquals(expected, mapper.readTree(mapper.writeValueAsString(response)));
+    }
+
+    @Test
+    void shouldRedactPasswordFromToString() throws IOException {
+        UUID id = addTestCredential();
+        var response = service.revealPassword(1L, id, password);
+
+        assertFalse(response.toString().contains(response.password()));
+        assertTrue(response.toString().contains("REDACTED"));
+    }
+
+    @Test
+    void shouldRejectIncorrectMasterPasswordOnReveal() throws IOException {
+        UUID id = addTestCredential();
+
+        assertThrows(IllegalStateException.class,
+                () -> service.revealPassword(1L, id, "wrong".toCharArray()));
+    }
+
+    @Test
+    void shouldRejectCrossProjectPasswordReveal() throws IOException {
+        UUID id = addTestCredential();
+        var other = new LinkedFolder("Other", "C:/Projects/Other");
+        when(repository.findById(2L)).thenReturn(Optional.of(other));
+        service.addCredential(2L, password, credential("Hosting"));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.revealPassword(2L, id, password));
+    }
+
+    @Test
+    void shouldRejectUnknownCredentialOnReveal() throws IOException {
+        addTestCredential();
+        UUID missing = UUID.randomUUID();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.revealPassword(1L, missing, password));
+    }
+
+    @Test
+    void shouldNotWriteWhenRevealingPassword() throws IOException {
+        UUID id = addTestCredential();
+        clearInvocations(store, repository);
+
+        service.revealPassword(1L, id, password);
+
+        verify(store, never()).saveVault(any(), any());
+        verify(repository, never()).save(any());
+    }
+
+    private UUID addTestCredential() throws IOException {
+        service.addCredential(1L, password, credential("Hosting"));
+        return store.openVault(password).findGroup(project.getCredentialGroupId())
+                .getEntries().getFirst().getUuid();
+    }
+
+    private AddCredentialRequest credential(String title) {
+        return new AddCredentialRequest(title, "tester", "dummy password".toCharArray(),
+                "https://example.com", "Test account");
     }
 }
