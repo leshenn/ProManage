@@ -553,6 +553,27 @@ public class CredentialEntryServiceTest {
         }
     }
 
+    @Test
+    void shouldPreservePasswordWhenNull() {
+        UUID id = createTestEntry(group).getUuid();
+
+        Entry updated = service.updateEntry(group, id, "Renamed", null, null, null, null);
+
+        assertEquals("Renamed", updated.getTitle());
+        assertEquals("original", updated.getPassword());
+    }
+
+    @Test
+    void shouldRejectEmptyReplacementBeforeChangingEntry() {
+        Entry original = createTestEntry(group);
+
+        assertThrows(IllegalArgumentException.class, () ->
+                service.updateEntry(group, original.getUuid(), "Changed", null, new char[0], null, null));
+
+        assertEquals("Login", original.getTitle());
+        assertEquals("original", original.getPassword());
+    }
+
     private Entry createTestEntry(Group target) {
         return service.createEntry(target, "Login", "admin", "original".toCharArray(),
                 "https://example.com", "Test notes");

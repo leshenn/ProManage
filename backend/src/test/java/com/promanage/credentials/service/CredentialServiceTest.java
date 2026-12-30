@@ -1,6 +1,7 @@
 package com.promanage.credentials.service;
 
 import com.promanage.credentials.dto.AddCredentialRequest;
+import com.promanage.credentials.dto.UpdateCredentialRequest;
 import com.promanage.credentials.storage.KeePassVaultStore;
 import com.promanage.projects.entity.LinkedFolder;
 import com.promanage.projects.repository.LinkedFolderRepository;
@@ -464,6 +465,114 @@ class CredentialServiceTest {
 
         verify(store, never()).saveVault(any(), any());
         verify(repository, never()).save(any());
+    }
+
+    @Test
+    void shouldPersistCredentialUpdate() throws IOException {
+        UUID id = addTestCredential();
+        UUID groupId = project.getCredentialGroupId();
+
+        service.updateCredential(1L, id, password, replacement());
+
+        var saved = store.openVault(password).findGroup(groupId);
+        assertEquals(1, saved.getEntriesCount());
+        var entry = saved.getEntries().getFirst();
+        assertEquals(id, entry.getUuid());
+        assertEquals("Production", entry.getTitle());
+        assertEquals("operator", entry.getUsername());
+        assertEquals(" new dummy ", entry.getPassword());
+        assertEquals("https://example.org", entry.getUrl());
+        assertEquals("Updated", entry.getNotes());
+    }
+
+    @Test
+    void shouldPreserveExistingPasswordOnMetadataUpdate() throws IOException {
+        UUID id = addTestCredential();
+        var request = new UpdateCredentialRequest("Renamed", "editor", null, null, null);
+
+        service.updateCredential(1L, id, password, request);
+
+        var details = service.getCredentialById(1L, id, password);
+        assertEquals("Renamed", details.title());
+        assertEquals("editor", details.username());
+        assertEquals("", details.url());
+        assertEquals("", details.notes());
+        assertEquals("dummy password", service.revealPassword(1L, id, password).password());
+    }
+
+    @Test
+    void shouldLeaveVaultUnchangedForEmptyReplacement() throws IOException {
+        UUID id = addTestCredential();
+        var request = new UpdateCredentialRequest("Changed", null, new char[0], null, null);
+
+        assertThrows(IllegalArgumentException.class, () -> service.updateCredential(1L, id, password, request));
+
+        assertEquals("Hosting", service.getCredentialById(1L, id, password).title());
+        assertEquals("dummy password", service.revealPassword(1L, id, password).password());
+    }
+
+    @Test
+    void shouldRejectCrossProjectUpdate() throws IOException {
+        UUID id = addTestCredential();
+        var other = new LinkedFolder("Other", "C:/Projects/Other");
+        when(repository.findById(2L)).thenReturn(Optional.of(other));
+        service.addCredential(2L, password, credential("Hosting"));
+
+        assertThrows(IllegalArgumentException.class, () -> service.updateCredential(2L, id, password, replacement()));
+
+        assertEquals("Hosting", service.getCredentialById(1L, id, password).title());
+        assertEquals("Hosting", service.getCredentials(2L, password).getFirst().title());
+    }
+
+    @Test
+    void shouldRejectIncorrectMasterPasswordOnUpdate() throws IOException {
+        UUID id = addTestCredential();
+
+        assertThrows(IllegalStateException.class, () ->
+                service.updateCredential(1L, id, "wrong".toCharArray(), replacement()));
+
+        assertEquals("dummy password", service.revealPassword(1L, id, password).password());
+    }
+
+    @Test
+    void shouldRejectUnknownCredentialUpdate() throws IOException {
+        UUID id = addTestCredential();
+
+        assertThrows(IllegalArgumentException.class, () ->
+                service.updateCredential(1L, UUID.randomUUID(), password, replacement()));
+
+        var summaries = service.getCredentials(1L, password);
+        assertEquals(1, summaries.size());
+        assertEquals(id, summaries.getFirst().id());
+        assertEquals("Hosting", summaries.getFirst().title());
+    }
+
+    @Test
+    void shouldNotCreateGroupDuringUpdate() throws IOException {
+        var error = assertThrows(ResponseStatusException.class, () ->
+                service.updateCredential(1L, UUID.randomUUID(), password, replacement()));
+
+        assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
+        assertNull(project.getCredentialGroupId());
+        assertEquals(0, store.openVault(password).getRootGroup().getGroupsCount());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void shouldValidateUpdateRequestAndRedactItsText() {
+        try (var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+            var validator = factory.getValidator();
+            assertTrue(validator.validate(new UpdateCredentialRequest("Login", null, null, null, null)).isEmpty());
+            assertFalse(validator.validate(new UpdateCredentialRequest("Login", null, new char[0], null, null)).isEmpty());
+            assertFalse(validator.validate(new UpdateCredentialRequest("  ", null, null, null, null)).isEmpty());
+            assertTrue(validator.validate(replacement()).isEmpty());
+        }
+        assertEquals("UpdateCredentialRequest[REDACTED]", replacement().toString());
+    }
+
+    private UpdateCredentialRequest replacement() {
+        return new UpdateCredentialRequest("Production", "operator", " new dummy ".toCharArray(),
+                "https://example.org", "Updated");
     }
 
     private UUID addTestCredential() throws IOException {

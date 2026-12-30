@@ -27,7 +27,8 @@ public class CredentialEntryService {
             String notes
     ) {
         // Validate the credential information.
-        validateEntry(group, title, password);
+        validateEntry(group, title);
+        validatePassword(password);
 
         // Create a new KeePass entry.
         Entry entry = group.getDatabase().newEntry();
@@ -55,7 +56,11 @@ public class CredentialEntryService {
             String notes
     ) {
         // Validate the updated credential information.
-        validateEntry(group, title, password);
+        validateEntry(group, title);
+        
+        if (password != null) {
+            validatePassword(password);
+        }
 
         // Retrieve the existing credential.
         Entry entry = getEntryById(group, entryId);
@@ -97,25 +102,18 @@ public class CredentialEntryService {
     }
 
     /**
-     * Validates the information required to create
-     * a credential entry.
+     * Validates the information shared by credential
+     * creation and update operations.
      */
     private void validateEntry(
             Group group,
-            String title,
-            char[] password
+            String title
     ) {
         validateGroup(group);
 
         if (title == null || title.isBlank()) {
             throw new IllegalArgumentException(
                     "A credential title is required."
-            );
-        }
-
-        if (password == null || password.length == 0) {
-            throw new IllegalArgumentException(
-                    "A credential password is required."
             );
         }
     }
@@ -160,6 +158,7 @@ public class CredentialEntryService {
 
     /**
      * Populates the standard fields of a KeePass credential entry.
+     * Preserves the existing password when no replacement is supplied.
      */
     private void populateEntry(
             Entry entry,
@@ -171,8 +170,25 @@ public class CredentialEntryService {
     ) {
         entry.setTitle(title.trim());
         entry.setUsername(username == null ? "" : username);
-        entry.setPassword(new String(password));
+
+        // Only replace the password when one is supplied.
+        if (password != null) {
+            entry.setPassword(new String(password));
+        }
+
         entry.setUrl(url == null ? "" : url);
         entry.setNotes(notes == null ? "" : notes);
+    }
+
+    /**
+     * Ensures a supplied credential password is not empty.
+     */
+    private void validatePassword(char[] password) {
+
+        if (password == null || password.length == 0) {
+            throw new IllegalArgumentException(
+                    "A credential password is required."
+            );
+        }
     }
 }
