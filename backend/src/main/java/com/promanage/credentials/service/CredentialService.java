@@ -10,7 +10,6 @@ import com.promanage.projects.service.ProjectLookupService;
 import com.promanage.credentials.dto.AddCredentialRequest;
 import com.promanage.credentials.dto.CredentialSummaryResponse;
 import com.promanage.projects.entity.LinkedFolder;
-import com.promanage.credentials.dto.CredentialSummaryResponse;
 import com.promanage.credentials.dto.CredentialDetailsResponse;
 import com.promanage.credentials.dto.CredentialPasswordResponse;
 import com.promanage.credentials.dto.UpdateCredentialRequest;
@@ -18,6 +17,7 @@ import com.promanage.credentials.dto.UpdateCredentialRequest;
 import java.io.IOException;
 import java.util.UUID;
 import java.util.List;
+import java.util.function.Consumer;
 
 import org.linguafranca.pwdb.Group;
 import org.linguafranca.pwdb.kdbx.jackson.KdbxDatabase;
@@ -278,31 +278,8 @@ public class CredentialService {
                             char[] masterPassword
      ) throws IOException {
 
-        // Retrieve the selected project from H2.
-        LinkedFolder project = projectLookupService.getProjectById(
-                projectId
-        );
+        modifyCredentialGroup(projectId, masterPassword, group -> {
 
-        // Retrieve the project's credential group reference.
-        UUID groupId = project.getCredentialGroupId();
-
-        // Open the vault and persist the deletion.
-        vaultStore.saveVault(masterPassword, database -> {
-
-                if (groupId == null) {
-                throw new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Credential not found."
-                );
-                }
-
-                // Retrieve the project's credential group.
-                Group group = credentialGroupService.getGroupById(
-                        database,
-                        groupId
-                );
-
-                // Remove the selected credential.
                 credentialEntryService.deleteEntry(
                         group,
                         entryId
@@ -321,6 +298,30 @@ public class CredentialService {
             UpdateCredentialRequest request
     ) throws IOException {
 
+        modifyCredentialGroup(projectId, masterPassword, group -> {
+
+                credentialEntryService.updateEntry(
+                        group,
+                        entryId,
+                        request.title(),
+                        request.username(),
+                        request.password(),
+                        request.url(),
+                        request.notes()
+                );
+        });
+    }
+
+    /**
+    * Retrieves the selected project's credential group,
+    * applies the supplied operation and saves the updated vault.
+    */
+    private void modifyCredentialGroup(
+             Long projectId,
+             char[] masterPassword,
+             Consumer<Group> operation
+    ) throws IOException {
+
         // Retrieve the selected project from H2.
         LinkedFolder project = projectLookupService.getProjectById(
                 projectId
@@ -329,33 +330,25 @@ public class CredentialService {
         // Retrieve the project's credential group reference.
         UUID groupId = project.getCredentialGroupId();
 
-        // Open the vault and persist the updated credential.
+        // Open the vault and persist the supplied operation.
         vaultStore.saveVault(masterPassword, database -> {
 
-            if (groupId == null) {
+                if (groupId == null) {
                 throw new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Credential not found."
                 );
-            }
+                }
 
-            // Retrieve the project's credential group.
-            Group group = credentialGroupService.getGroupById(
-                    database,
-                    groupId
-            );
+                // Retrieve the project's credential group.
+                Group group = credentialGroupService.getGroupById(
+                        database,
+                        groupId
+                );
 
-            // Update the existing credential.
-            credentialEntryService.updateEntry(
-                    group,
-                    entryId,
-                    request.title(),
-                    request.username(),
-                    request.password(),
-                    request.url(),
-                    request.notes()
-            );
+                // Execute the requested modification.
+                operation.accept(group);
         });
-    }
+     }
     
 }
